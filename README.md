@@ -5,6 +5,9 @@ static game (HTML + canvas JS) and a small JSON endpoint. You play blue against
 an AI attacker in red; each side has a goalie. First draft: single player vs
 AI, all game logic runs client-side.
 
+For future gameplay changes, see the [water polo rules guide](docs/water-polo-rules.md).
+It covers World Aquatics and Dutch KNZB matches. The current game simplifies both.
+
 ## Run locally
 
 ```bash
