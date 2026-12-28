@@ -620,6 +620,10 @@
       button:disabled {
         opacity: 0.52;
       }
+      #actions #sweep {
+        background: var(--aqua);
+        color: var(--ink);
+      }
       #actions #touchAction,
       #actions button[aria-pressed="true"] {
         color: var(--ink);
@@ -921,7 +925,7 @@
         <div id="actions">
           <button id="shield" aria-pressed="false">Shield</button
           ><button id="sprint" aria-pressed="false">Sprint</button><button id="give" hidden>Pass</button
-          ><button id="touchAction">Pass</button>
+          ><button id="sweep" hidden>Sweep</button><button id="touchAction">Pass</button>
         </div>
       </div>
       <div id="rotate">

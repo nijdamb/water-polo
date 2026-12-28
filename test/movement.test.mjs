@@ -16,9 +16,9 @@ const facing = (p, d) =>
 function tick(time, input = {}) {
   for (let i = 0; i < Math.round(time / step); i++) {
     const last = new Vector3().copy(g.ball);
+    g.update(step, { x: 0, z: 0, ms: 0, ...input });
     const p = g.you,
       d = g.defender;
-    g.update(step, { x: 0, z: 0, ms: 0, ...input });
     if (g.phase === "attack" && p.carry > 0) {
       const b = new Vector3().copy(g.ball);
       const { arms } = skeleton(p);

@@ -23,13 +23,14 @@ Play white and attack the right goal. The keeper saves your first shot. Pass to 
 | Shield                       | Hold LT / L2             | Hold Q                 |
 | Sprint                       | LB / L1                  | Shift                  |
 | Aim shot                     | Right stick              | IJKL                   |
-| Charge and shoot             | Hold and release RT / R2 | Hold and release Space |
+| Charge and shoot             | Hold and release B / ○   | Hold and release Space |
+| Sweep at centre              | Tap RT / R2              | E                      |
 | Chase after a steal          | Hold A / ×               | Hold F                 |
 | Pause and see controls       | Menu / Options           | P                      |
 
-Use landscape mode on touchscreens. Hold Pass and aim with the stick. Tap Shield to toggle it or drag Shoot to aim.
+Use landscape mode on touchscreens. Hold Pass and aim with the stick. Tap Shield to toggle it or drag Shoot to aim. The Sweep button appears at centre.
 
-See [3D gameplay and release notes](docs/3d-game.md) for passing, team positioning and the replay switch.
+See [3D gameplay and release notes](docs/3d-game.md) for the drive, return pass, centre finish and replay switch.
 
 ## Build and check
 

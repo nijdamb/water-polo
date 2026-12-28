@@ -8,13 +8,13 @@ export function stick(x = 0, y = 0, dead = 0.145) {
 }
 const buttons = [
   "confirm",
-  "back",
+  "shot",
   "replay",
   "restart",
   "boost",
   "pass",
   "leftTrigger",
-  "shot",
+  "sweep",
   "view",
   "pause",
   "l3",
