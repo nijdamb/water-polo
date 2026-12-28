@@ -2,16 +2,23 @@
   "name": "water-polo",
   "version": "0.1.0",
   "private": true,
-  "description": "Simple in-browser water polo game served by a Cloudflare Worker",
+  "description": "3D water polo training and the classic 2D game served by a Cloudflare Worker",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "dry-run": "wrangler deploy --dry-run",
     "types": "wrangler types",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "test": "node --test"
   },
   "devDependencies": {
+    "@fontsource/barlow": "^6.0.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0",
     "typescript": "^5.9.0",
     "wrangler": "^4.167.0"
-  }
+  },
+  "type": "module"
 }
