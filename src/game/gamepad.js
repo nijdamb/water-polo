@@ -12,7 +12,7 @@ const buttons = [
   "replay",
   "restart",
   "boost",
-  "pass",
+  null, // RB / R1 is reserved for the backhand.
   "leftTrigger",
   "sweep",
   "view",
@@ -27,6 +27,7 @@ const buttons = [
 const sampleButtons = (pad, previous) => {
   const hits = new Set();
   buttons.forEach((name, i) => {
+    if (name === null) return;
     const button = pad.buttons[i];
     if (button?.pressed || button?.value > (previous.has(name) ? 0.11 : 0.29)) hits.add(name);
   });

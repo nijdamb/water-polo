@@ -525,12 +525,12 @@ function controllers(dt) {
     return;
   }
   if (game.phase === "ready") {
-    if (down.includes("confirm") || down.includes("pass") || down.includes("shot")) press("pad");
+    if (down.includes("confirm")) press("pad");
     return;
   }
-  if (up.includes("confirm") || up.includes("pass")) endGive();
+  if (up.includes("confirm")) endGive();
   if (game.duringChase) {
-    if (down.includes("confirm") || down.includes("pass")) beginGive();
+    if (down.includes("confirm")) beginGive();
     return;
   }
   if (game.phase === "attack" || game.incoming) {
@@ -540,7 +540,7 @@ function controllers(dt) {
       const diagonal = Math.hypot(x, y) / Math.max(Math.abs(x), Math.abs(y));
       game.aim(x * diagonal, y * diagonal);
     } else if (!game.selection) game.aim(0, 0);
-    if (down.includes("confirm") || down.includes("pass")) beginGive();
+    if (down.includes("confirm")) beginGive();
     else if (down.includes("sweep")) game.sweep();
     else if (down.includes("shot")) press("pad");
   }

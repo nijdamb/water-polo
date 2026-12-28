@@ -13,6 +13,14 @@ const dev = {
 const poll = () => pad.poll([null, dev]);
 assert.equal(poll().used, false);
 assert(!pad.sony);
+dev.buttons[5].pressed = true;
+assert(!poll().used);
+dev.buttons[0].pressed = true;
+assert.deepEqual(poll().down, ["confirm"]);
+dev.buttons[5].pressed = false;
+assert.deepEqual(poll().up, []);
+dev.buttons[0].pressed = false;
+assert.deepEqual(poll().up, ["confirm"]);
 dev.buttons[7].value = 0.37;
 assert.deepEqual(poll().down, ["sweep"]);
 dev.buttons[7].value = 0.19;
