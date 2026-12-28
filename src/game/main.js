@@ -1,3 +1,4 @@
+import { recordFrame } from "./replay.js";
 import { Controller, stick as stickVector } from "./gamepad.js";
 import { Drill, step } from "./drill.js";
 import { createView } from "./view.js";
@@ -237,80 +238,6 @@ function startReplay() {
   el("seek").max = saved.length - 1;
   sync();
 }
-function replayFrame(g) {
-  const { phase, elapsed, actors, ball, focus, throwing, route } = g;
-  const passing = phase === "pass";
-  const receiving = passing && elapsed > route.duration * 0.44;
-  const shot = phase === "flight" || phase === "goal" || phase === "save";
-  const goal = shot && (phase !== "flight" || elapsed > Math.min(0.17, g.shot.flight * 0.4));
-  const duel = g.duringChase || phase === "regain";
-  const camera =
-    phase === "blocked"
-      ? g.defender.index
-      : goal
-        ? 3
-        : receiving
-          ? throwing.receiver.index
-          : duel
-            ? g.you.index
-            : focus;
-  const who = actors[camera],
-    number = " · #" + who.cap;
-  const taking = receiving || (phase === "attack" && elapsed < 0.32);
-  const label =
-    phase === "blocked"
-      ? "Field block"
-      : phase === "turnover"
-        ? "Steal · #" + g.thief.cap
-        : phase === "chase"
-          ? "Pursuit"
-          : phase === "regain"
-            ? "Won back" + number
-            : phase === "attack" && g.shielding && !g.held
-              ? "Shield" + number
-              : goal
-                ? phase === "goal"
-                  ? "Goal"
-                  : phase === "save"
-                    ? "Two-hand save"
-                    : "Goalkeeper"
-                : camera === 0
-                  ? "Keeper outlet"
-                  : taking
-                    ? "Catch" + number
-                    : phase === "passing" || passing
-                      ? "Pass" + number
-                      : phase === "attack" && !g.held
-                        ? "Control" + number
-                        : "Shot" + number;
-  const previous = saved.at(-1);
-  let angle = phase === "blocked" ? -0.74 : goal ? -1.56 : duel ? 0.18 : who.turn - (taking ? 1.39 : 1.08);
-  if (previous && camera === previous.camera && g.time - previous.time < 0.05 && !goal) {
-    const diff = angle - previous.angle;
-    angle = previous.angle + 0.088 * Math.atan2(Math.sin(diff), Math.cos(diff));
-  }
-  const pair = duel ? 1 : camera === g.you.index ? Math.max(who.shield, g.pressure) : 0;
-  const frame = {
-    phase,
-    elapsed,
-    actors: actors.map((a) => ({ ...a })),
-    ball: { ...ball },
-    time: g.time,
-    net: g.net,
-    camera,
-    label,
-    angle,
-    pair,
-    guard: g.defender.index,
-  };
-  if (phase === "blocked" && previous?.phase !== "blocked") {
-    for (let i = saved.length - 1; i >= 0 && saved[i].time > g.time - 0.24; i--) {
-      Object.assign(saved[i], { angle, camera, label, pair: 0 });
-    }
-  }
-  saved.push(frame);
-  if (saved.length > 1100) saved.shift();
-}
 function toggleReplay() {
   if (replayAt >= saved.length - 1) {
     replayAt = 0;
@@ -318,12 +245,14 @@ function toggleReplay() {
   } else frozen = !frozen;
   sync();
 }
-el("playback").onclick = toggleReplay;
-el("seek").oninput = (e) => {
-  replayAt = Number(e.target.value);
-  frozen = true;
-  sync();
-};
+if (REPLAY_ENABLED) {
+  el("playback").onclick = toggleReplay;
+  el("seek").oninput = (e) => {
+    replayAt = Number(e.target.value);
+    frozen = true;
+    sync();
+  };
+}
 function beginGive() {
   if (blocked() || replayAt >= 0 || game.held) return;
   enableAudio();
@@ -625,6 +554,43 @@ function readInput(dt) {
     ms: game.held ? performance.now() - start : 0,
   };
 }
+function phaseLabel(g, regain) {
+  if (g.duringChase) return "Win it back";
+  if (regain) return "Recovered!";
+  switch (g.phase) {
+    case "ready":
+      return "Keeper outlet";
+    case "attack":
+      if (g.held) return "Take the shot";
+      if (g.passHeld) return "Find a pass";
+      if (g.pressure > 0) return "Shield or pass";
+      return g.shielding ? "Shielding" : "On the attack";
+    case "result":
+      if (!g.shot) return "Possession lost";
+      if (g.shot.blocked) return "Blocked!";
+      return g.shot.save ? "Saved!" : "Goal!";
+    case "blocked":
+      return "Field block";
+    case "save":
+      return "Keeper catch";
+    case "goal":
+      return "Goal!";
+    case "flight":
+    case "release":
+      return "Shot on goal";
+    case "passing":
+    case "pass":
+      return "Pass to #" + g.throwing.receiver.cap;
+  }
+}
+function resultAdvice(shot) {
+  if (!shot) return "Shield before the reach or move the ball sooner.";
+  if (shot.first) return "Opening save complete. Your next shot can score.";
+  if (shot.blocked) return "Move sideways or pass to open a shooting lane.";
+  if (!shot.save) return "Try the opposite corner next time.";
+  if (!shot.power) return "Hold until the ring fills for a power shot.";
+  return Math.abs(shot.aim) < 0.74 ? "Aim closer to a post." : "Shoot across the keeper or move closer.";
+}
 function display() {
   const g = game,
     mode = g.phase,
@@ -637,7 +603,7 @@ function display() {
     touch = scheme === "touch",
     threat = g.pressure > 0;
   const regain = mode === "regain" || (attack && g.cooldown > 0.65);
-  const loss = result && !g.shot;
+
   const tag = [
     mode,
     review,
@@ -713,39 +679,7 @@ function display() {
           : attack
             ? "White  /  " + cap + "   ·   Passes  " + g.passes
             : "In play";
-    el("phase").textContent = ready
-      ? "Keeper outlet"
-      : chase
-        ? "Win it back"
-        : regain
-          ? "Recovered!"
-          : attack
-            ? g.held
-              ? "Take the shot"
-              : g.passHeld
-                ? "Find a pass"
-                : threat
-                  ? "Shield or pass"
-                  : g.shielding
-                    ? "Shielding"
-                    : "On the attack"
-            : result
-              ? loss
-                ? "Possession lost"
-                : g.shot.blocked
-                  ? "Blocked!"
-                  : g.shot.save
-                    ? "Saved!"
-                    : "Goal!"
-              : mode === "blocked"
-                ? "Field block"
-                : mode === "save"
-                  ? "Keeper catch"
-                  : mode === "goal"
-                    ? "Goal!"
-                    : mode === "flight" || mode === "release"
-                      ? "Shot on goal"
-                      : "Pass to #" + g.throwing.receiver.cap;
+    el("phase").textContent = phaseLabel(g, regain);
     el("retry").innerHTML = cmd(a, "Space", "Next attack");
     el("replay").innerHTML = cmd(x, "V", "Replay");
     el("exit").innerHTML = cmd(b, "Esc", "Back");
@@ -787,19 +721,7 @@ function display() {
                   : binding(ctrl ? lb : "Shift", "Sprint") + binding(ctrl ? trigger() : "Q", "Shield")) +
                 binding(ctrl ? "RS" : "IJKL", "Aim");
     } else if (result) {
-      el("advice").textContent = loss
-        ? "Shield before the reach or move the ball sooner."
-        : g.shot.first
-          ? "Opening save complete. Your next shot can score."
-          : g.shot.blocked
-            ? "Move sideways or pass to open a shooting lane."
-            : !g.shot.save
-              ? "Try the opposite corner next time."
-              : !g.shot.power
-                ? "Hold until the ring fills for a power shot."
-                : Math.abs(g.shot.aim) < 0.74
-                  ? "Aim closer to a post."
-                  : "Shoot across the keeper or move closer.";
+      el("advice").textContent = resultAdvice(g.shot);
     }
   }
   if (chase) el("remaining").textContent = (mode === "turnover" ? 5 : g.timeLeft).toFixed(1) + " s";
@@ -858,7 +780,7 @@ function animate(now) {
       game.update(step, input);
       lag -= step;
       if (REPLAY_ENABLED && ++ticks % 2 === 0 && game.phase !== "ready" && game.phase !== "result")
-        replayFrame(game);
+        recordFrame(game, saved);
     }
   }
   display();

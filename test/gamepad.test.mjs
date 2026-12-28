@@ -39,11 +39,13 @@ function tick() {
   g.update(step, { x: 0, z: 0, ms: 0 });
 }
 g.press();
-while (!g.incoming) tick();
+for (let n = 0; n < 200 && !g.incoming; n++) tick();
+assert(g.incoming);
 g.pass();
 for (let n = 0; n < 40; n++) tick();
 assert.equal(g.throwing.receiver, g.attackers[1]);
-while (!g.incoming) tick();
+for (let n = 0; n < 200 && !g.incoming; n++) tick();
+assert(g.incoming);
 g.press();
 g.release(235);
 for (let n = 0; n < 440; n++) tick();

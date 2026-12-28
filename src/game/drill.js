@@ -13,14 +13,14 @@ import {
   world,
 } from "./motion.js";
 import { Vector3, Line3 } from "three";
-export const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
-export const mix = (a, b, t) => a + (b - a) * t;
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
+const mix = (a, b, t) => a + (b - a) * t;
 export const unit = (x) => clamp(x, 0, 1);
-export function smooth(t) {
+function smooth(t) {
   t = unit(t);
   return t * t * (3 - 2 * t);
 }
-export const POWER_MS = 350;
+const POWER_MS = 350;
 export const step = 1 / 120;
 const direction = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 const delta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -46,14 +46,15 @@ export function planShot(x, z, power, first, selection = null, charge = Number(p
   const save = first || Math.hypot(aim - keeperZ * 0.4, (height - 0.45) * 0.7) <= reach;
   return { aim, flight, power, speed, charge, save, height, reach };
 }
-export function actor(x, z, dir, role, index) {
+function actor(x, z, dir, index) {
+  const { role, cap } = roster[index];
   return {
     x,
     z,
     dir,
     role,
     index,
-    cap: roster[index].cap,
+    cap,
     energy: 1,
     cut: 0,
     reach: 0,
@@ -195,19 +196,11 @@ export class Drill {
     this.reset();
   }
   reset() {
-    this.home = actor(-goalLine + 0.92, -0.23, 1, "home", 0);
+    this.home = actor(-goalLine + 0.92, -0.23, 1, 0);
     this.home.load = this.home.carry = this.home.pickup = 1;
-    this.keeper = actor(keeperX, 0, -1, "keeper", 3);
-    this.attackers = [
-      actor(-2.39, 0.14, 1, "point", 1),
-      actor(4.62, -5.7, 1, "wing", 4),
-      actor(4.36, 5.7, 1, "wing", 5),
-    ];
-    this.defenders = [
-      actor(1.46, -0.57, -1, "defender", 2),
-      actor(6.39, -4.41, -1, "defender", 6),
-      actor(6.15, 4.46, -1, "defender", 7),
-    ];
+    this.keeper = actor(keeperX, 0, -1, 3);
+    this.attackers = [actor(-2.39, 0.14, 1, 1), actor(4.62, -5.7, 1, 4), actor(4.36, 5.7, 1, 5)];
+    this.defenders = [actor(1.46, -0.57, -1, 2), actor(6.39, -4.41, -1, 6), actor(6.15, 4.46, -1, 7)];
     this.actors = [this.home, this.keeper, ...this.attackers, ...this.defenders].sort(
       (a, b) => a.index - b.index,
     );

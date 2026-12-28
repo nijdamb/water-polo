@@ -44,8 +44,7 @@ export function flatten(parent) {
   for (const child of parent.children) {
     if (!child.isMesh) continue;
     child.updateMatrix();
-    let geo = child.geometry.clone().applyMatrix4(child.matrix);
-    if (!geo.index) geo = geo.toNonIndexed();
+    const geo = child.geometry.clone().applyMatrix4(child.matrix);
     if (!byMat.has(child.material)) byMat.set(child.material, []);
     byMat.get(child.material).push(geo);
   }

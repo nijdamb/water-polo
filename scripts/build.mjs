@@ -24,6 +24,8 @@ const licenses = ["three", "@fontsource/barlow"]
   .map((name) => readFileSync(`node_modules/${name}/LICENSE`, "utf8"))
   .join("\n");
 const html = readFileSync("src/game/shell.html", "utf8")
+  .replace("SVGICON", readFileSync("public/favicon.svg", "base64"))
+  .replaceAll("PNGICON", readFileSync("public/favicon-32.png", "base64"))
   .replace("FONTBODY", font("barlow", "700-normal"))
   .replace("FONTSPORT", font("barlow-condensed", "800-normal"))
   .replace("FONTTITLE", font("barlow-condensed", "900-italic"))
