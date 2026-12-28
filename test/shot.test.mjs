@@ -6,9 +6,10 @@ function tick(seconds, input = {}) {
 }
 function receive() {
   game.press();
-  tick(0.6);
+  tick(0.3);
   assert.equal(game.phase, "pass");
-  tick(0.5);
+  for (let n = 0; n < 120 && game.phase === "pass"; n++) tick(step);
+  tick(0.1);
   assert.equal(game.phase, "attack");
 }
 function shoot(ms) {

@@ -38,7 +38,8 @@ function tick(time, input = {}) {
 function begin() {
   g.reset();
   g.press();
-  tick(1.65);
+  for (let n = 0; n < 160 && g.phase !== "attack"; n++) tick(step);
+  tick(0.65);
   assert.equal(g.phase, "attack");
 }
 begin();

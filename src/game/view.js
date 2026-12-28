@@ -150,7 +150,7 @@ export function createView(canvas) {
       pos(marks.marker, factor.x, 0.89, factor.z);
       pos(marks.ring, goalLine - 0.04, state.target.y, state.target.z);
       if (!marks.receiver.hidden) {
-        const receiver = state.phase === "attack" ? state.selected : (state.throwing?.receiver ?? state.you);
+        const receiver = state.passTarget;
         pos(marks.receiver, receiver.x, 0.75, receiver.z);
       }
       if (state.duringChase) {

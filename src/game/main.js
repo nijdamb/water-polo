@@ -672,9 +672,10 @@ function display() {
     el("attempt").textContent = String(g.attempt).padStart(2, "0");
     marks.ring.toggleAttribute("hidden", !attack || g.passHeld);
     marks.receiver.hidden = !(ready || (attack && !g.held) || mode === "pass" || mode === "passing");
-    const target = ready ? g.you : attack ? g.selected : g.throwing?.receiver;
+    const target = g.passTarget;
     if (target) marks.receiver.firstElementChild.textContent = "#" + target.cap;
-    el("pass").hidden = el("give").hidden = !attack && !chase;
+    el("pass").hidden = !attack && !chase;
+    el("give").hidden = !attack && !chase && !g.incoming;
     el("give").disabled = el("pass").disabled = g.held;
     marks.marker.hidden = !attack && !ready && !chase && !regain;
     marks.thief.hidden = !chase;
@@ -753,7 +754,7 @@ function display() {
       "F",
       chase ? "Hold to chase" : (g.passHeld ? "Release to #" : "Pass #") + g.selected.cap,
     );
-    el("give").textContent = chase ? "Chase" : "Pass #" + g.selected.cap;
+    el("give").textContent = chase ? "Chase" : g.incoming && !g.passHeld ? "Pass" : "Pass #" + g.selected.cap;
     el("action").hidden = chase;
     if (ready) {
       el("action").innerHTML = cmd(a, "Space", "Pass to #6");
