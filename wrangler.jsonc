@@ -3,6 +3,10 @@
   "name": "water-polo",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-24",
+  "build": {
+    "command": "npm run build",
+    "watch_dir": ["src/game", "scripts"]
+  },
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",

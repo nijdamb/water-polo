@@ -3,27 +3,27 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Water Polo: free browser game</title>
+  <title>Water Polo Classic</title>
   <meta name="description" content="Play water polo in your browser: sprint, steal the ball, and score against the AI in 90-second matches." />
   <meta name="keywords" content="water polo, browser game, canvas game, cloudflare worker, free online game" />
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#0b2f3d" />
-  <link rel="canonical" href="https://water-polo.zidesign.workers.dev/" />
+  <link rel="canonical" href="https://water-polo.zidesign.workers.dev/classic/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
   <link rel="apple-touch-icon" href="/favicon-32.png" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Water Polo" />
-  <meta property="og:url" content="https://water-polo.zidesign.workers.dev/" />
-  <meta property="og:title" content="Water Polo: free browser game" />
+  <meta property="og:url" content="https://water-polo.zidesign.workers.dev/classic/" />
+  <meta property="og:title" content="Water Polo Classic" />
   <meta property="og:description" content="Play water polo in your browser: sprint, steal the ball, and score against the AI in 90-second matches." />
-  <meta property="og:image" content="https://water-polo.zidesign.workers.dev/og-image.png" />
+  <meta property="og:image" content="https://water-polo.zidesign.workers.dev/classic/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Water Polo: free browser game" />
+  <meta name="twitter:title" content="Water Polo Classic" />
   <meta name="twitter:description" content="Play water polo in your browser: sprint, steal the ball, and score against the AI in 90-second matches." />
-  <meta name="twitter:image" content="https://water-polo.zidesign.workers.dev/og-image.png" />
+  <meta name="twitter:image" content="https://water-polo.zidesign.workers.dev/classic/og-image.png" />
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
@@ -41,6 +41,7 @@
       place-items: center;
       background: #0b2f3d;
     }
+    a { color: #a5e3fc; font-size: 13px; }
     #match {
       display: flex;
       flex-direction: column;
@@ -163,12 +164,14 @@
   <main id="app">
     <section id="mobile-start" hidden>
       <h1>WATER POLO</h1>
+      <a href="/">Play 3D</a>
       <p id="rotate-prompt" role="status">Rotate your phone to play</p>
       <button id="play" type="button">Play</button>
     </section>
     <section id="match" aria-label="Water polo match">
       <header>
         <h1>WATER POLO</h1>
+        <a href="/">Play 3D</a>
         <div id="hud">
           <span id="score">HOME 0 : 0 AWAY</span>
           <span id="timer">1:30</span>
@@ -186,6 +189,6 @@
       <p class="hint">Move with WASD/arrows &middot; Sprint with Shift &middot; Tap Space to shoot or hold for power &middot; Space passes from your goalie &middot; Stay close to steal &middot; Ball out gives the opponent a free ball &middot; Space continues after goal/out &middot; R restarts</p>
     </section>
   </main>
-  <script type="module" src="/game.js"></script>
+  <script type="module" src="./game.js"></script>
 </body>
 </html>

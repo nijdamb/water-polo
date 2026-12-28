@@ -1,0 +1,939 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover" />
+    <title>Water Polo 3D · 3v3 · Win it back</title>
+    <meta
+      name="description"
+      content="Play a 3D water polo drill in your browser. Pass between three attackers, shield the ball and shoot past the keeper."
+    />
+    <meta
+      name="keywords"
+      content="water polo, browser game, 3D sports game, cloudflare worker, free online game"
+    />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#0b2f3d" />
+    <link rel="canonical" href="https://water-polo.zidesign.workers.dev/" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,SVGICON" />
+    <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,PNGICON" />
+    <link rel="apple-touch-icon" href="data:image/png;base64,PNGICON" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Water Polo" />
+    <meta property="og:url" content="https://water-polo.zidesign.workers.dev/" />
+    <meta property="og:title" content="Water Polo 3D · 3v3 attack drill" />
+    <meta
+      property="og:description"
+      content="Play a 3D water polo drill in your browser. Pass between three attackers, shield the ball and shoot past the keeper."
+    />
+    <meta property="og:image" content="https://water-polo.zidesign.workers.dev/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Water Polo 3D · 3v3 attack drill" />
+    <meta
+      name="twitter:description"
+      content="Play a 3D water polo drill in your browser. Pass between three attackers, shield the ball and shoot past the keeper."
+    />
+    <meta name="twitter:image" content="https://water-polo.zidesign.workers.dev/og-image.png" />
+    <style>
+      @font-face {
+        font-family: Body;
+        src: url(data:font/woff2;base64,FONTBODY);
+      }
+      @font-face {
+        font-family: Sport;
+        src: url(data:font/woff2;base64,FONTSPORT);
+      }
+      @font-face {
+        font-family: Title;
+        src: url(data:font/woff2;base64,FONTTITLE);
+      }
+      :root {
+        --ink: #071c36;
+        --aqua: #63ffe1;
+        --yellow: #ffe254;
+        --blue: #073884;
+      }
+      * {
+        box-sizing: border-box;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        background: #041424;
+        color: white;
+        font:
+          16px Body,
+          Arial,
+          sans-serif;
+        overflow: hidden;
+      }
+      main {
+        width: 100vw;
+        height: 100dvh;
+        display: grid;
+        place-items: center;
+        position: relative;
+        background: radial-gradient(ellipse at 50% 40%, #113957, #041424);
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+          env(safe-area-inset-left);
+      }
+      #stage {
+        width: min(100%, 184dvh);
+        aspect-ratio: 1.84;
+        position: relative;
+        container-type: inline-size;
+        overflow: hidden;
+        isolation: isolate;
+        box-shadow: 0 10px 60px #031225;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        position: absolute;
+      }
+      button {
+        color: white;
+        background: var(--ink);
+        border: 0;
+        font: inherit;
+        cursor: pointer;
+        padding: 0;
+        outline-offset: 3px;
+      }
+      button:focus-visible {
+        outline: 3px solid white;
+      }
+      button:hover {
+        filter: brightness(1.17);
+      }
+      button:active {
+        filter: brightness(0.93);
+      }
+      svg {
+        width: 1.2em;
+        height: 1.2em;
+        display: block;
+      }
+      #score,
+      #tools,
+      .chip,
+      .icon,
+      .ribbon,
+      .result,
+      .primary,
+      .secondary,
+      #review,
+      .binding,
+      #bindings > div {
+        display: flex;
+        align-items: center;
+      }
+      #score,
+      #tools,
+      #guide,
+      #outcome,
+      #review,
+      #feed,
+      #aim {
+        position: absolute;
+      }
+      #score,
+      #tools {
+        top: 3.85%;
+        z-index: 2;
+        filter: drop-shadow(0 3px 7px #00153244);
+      }
+      #score {
+        left: 2.6%;
+        height: 4.15cqw;
+        overflow: hidden;
+        background: var(--ink);
+        border-radius: 0.32cqw;
+        box-shadow: 0 0.2cqw 0 #46f7d8;
+      }
+      #score > div {
+        height: 100%;
+        display: flex;
+        align-items: center;
+        gap: 0.65cqw;
+        padding: 0 1.26cqw;
+      }
+      #score .brand {
+        font: 1.75cqw Title;
+        gap: 0.58cqw;
+        background: linear-gradient(112deg, #06162c, #0f3555);
+      }
+      #score .brand svg {
+        color: var(--aqua);
+        width: 2.58cqw;
+        height: 2.45cqw;
+      }
+      #score .goals {
+        background: white;
+        color: var(--ink);
+      }
+      #score .saves {
+        background: #154898;
+      }
+      #score span,
+      #tools .chip,
+      #angle,
+      #speed,
+      .binding {
+        font: 1.21cqw Sport;
+        text-transform: uppercase;
+        letter-spacing: 0.045em;
+      }
+      #score b {
+        font: 2.35cqw/1 Sport;
+        font-variant-numeric: tabular-nums;
+      }
+      #score .turn b {
+        color: var(--yellow);
+      }
+      .classic {
+        color: var(--aqua);
+        text-decoration: none;
+      }
+      .classic:hover,
+      .classic:focus-visible {
+        text-decoration: underline;
+      }
+      #tools {
+        right: 2.6%;
+        gap: 0.42cqw;
+      }
+      .icon,
+      .chip {
+        background: #06192ff5;
+        justify-content: center;
+        height: 3.62cqw;
+        border-radius: 0.39cqw;
+      }
+      .icon {
+        width: 3.63cqw;
+        font-size: 1.47cqw;
+      }
+      .chip {
+        padding: 0 1.04cqw;
+        gap: 0.62cqw;
+      }
+      .chip svg[hidden] {
+        display: none;
+      }
+      .chip svg {
+        width: 2.04cqw;
+        height: 1.88cqw;
+      }
+      #status {
+        width: 0.56cqw;
+        height: 0.56cqw;
+        background: #9aaebf;
+        border-radius: 50%;
+      }
+      #status.active {
+        background: var(--aqua);
+        box-shadow: 0 0 0.58cqw #58f6dc88;
+      }
+      #marker,
+      #receiver,
+      .option,
+      #ring {
+        position: absolute;
+        pointer-events: none;
+        filter: drop-shadow(0 2px 3px #001c3d95);
+        transform: translate(-50%, -100%);
+        display: flex;
+        align-items: center;
+        flex-direction: column;
+        gap: 0.26cqw;
+      }
+      #marker:after,
+      #receiver:after,
+      .option:after {
+        content: "";
+        background: white;
+        width: 1.48cqw;
+        height: 0.84cqw;
+        clip-path: polygon(0 0, 100% 0, 50% 100%);
+      }
+      #marker:after {
+        background: var(--yellow);
+      }
+      .option:after {
+        background: var(--aqua);
+      }
+      #marker.protected:after {
+        background: var(--aqua);
+      }
+      #energy {
+        height: 0.46cqw;
+        width: 3.9cqw;
+        background: #001937;
+        box-shadow: 0 0 0 0.13cqw #061626;
+        border-radius: 0.1cqw;
+        overflow: hidden;
+      }
+      #energy i,
+      #fill i {
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: var(--aqua);
+        transform-origin: left;
+      }
+      .option,
+      #receiver {
+        font: 1.28cqw Sport;
+      }
+      #receiver span,
+      .option span {
+        padding: 0.02cqw 0.5cqw;
+        background: #071e39e8;
+        border-radius: 0.18cqw;
+      }
+      .option span {
+        color: var(--aqua);
+      }
+      #ring {
+        width: 3.35cqw;
+        height: 3.35cqw;
+        transform: translate(-50%, -50%);
+        filter: drop-shadow(0 1px 2px #072645);
+      }
+      #power {
+        transform-origin: center;
+        transform: rotate(-90deg);
+        stroke-dasharray: 100;
+        stroke-dashoffset: 100;
+      }
+      #stage:after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(#00152970, transparent 17%, transparent 80%, #00122bd4 95%, #001327);
+        z-index: -1;
+      }
+      #pool {
+        z-index: -2;
+      }
+      #feed {
+        left: 3.05%;
+        bottom: 4.3%;
+        pointer-events: none;
+        text-shadow: 0 0.18cqw 0.65cqw #001327;
+      }
+      #feed small {
+        display: flex;
+        align-items: center;
+        gap: 0.51cqw;
+        color: var(--aqua);
+        font: 1.08cqw Body;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+      }
+      #feed small:before {
+        content: "";
+        width: 1.94cqw;
+        background: currentColor;
+        height: 0.23cqw;
+        transform: skew(-22deg);
+      }
+      #phase {
+        font: 3.15cqw/1 Title;
+        text-transform: uppercase;
+        letter-spacing: 0.008em;
+        margin-top: 0.25cqw;
+      }
+      #guide,
+      #outcome {
+        right: 3.05%;
+        bottom: 3.47%;
+        text-align: right;
+      }
+      .ribbon,
+      .result {
+        gap: 0.62cqw;
+        justify-content: flex-end;
+      }
+      .primary,
+      .secondary,
+      #playback,
+      #exit {
+        gap: 0.79cqw;
+        justify-content: center;
+        padding: 0 1.45cqw;
+        height: 4.1cqw;
+        font: 1.56cqw Sport;
+        text-transform: uppercase;
+        border-radius: 0.35cqw;
+        white-space: nowrap;
+        box-shadow: 0 0.25cqw 0.55cqw #02152e36;
+      }
+      .primary {
+        color: #061b30;
+        background: linear-gradient(165deg, #ffee72, #ffcf29);
+      }
+      .secondary {
+        background: #0d3155;
+      }
+      .key {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.15cqw 0.47cqw;
+        border-radius: 0.32cqw;
+        border: 0.125cqw solid currentColor;
+        min-width: 1.9cqw;
+        height: 1.9cqw;
+        line-height: 1;
+        font-size: 1.11cqw;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .key.round {
+        border-radius: 50%;
+        font: 1.32cqw/1 Sport;
+        width: 1.94cqw;
+        height: 1.94cqw;
+        padding: 0;
+      }
+      .primary .key {
+        background: var(--ink);
+        color: white;
+        border-color: var(--ink);
+      }
+      #caption {
+        display: flex;
+        align-items: center;
+        gap: 0.8cqw;
+        padding: 0 0.38cqw;
+      }
+      .binding {
+        gap: 0.48cqw;
+        font-size: 1.34cqw;
+      }
+      .binding .key {
+        color: var(--aqua);
+      }
+      #caption strong {
+        font: 1.58cqw Sport;
+        color: var(--yellow);
+        text-transform: uppercase;
+      }
+      #action {
+        min-width: 12.4cqw;
+      }
+      #fill {
+        height: 0.66cqw;
+        width: 9cqw;
+        border-radius: 0.2cqw;
+        background: #f7fdff52;
+        overflow: hidden;
+      }
+      #fill i {
+        background: var(--yellow);
+      }
+      .hint {
+        margin-top: 0.52cqw;
+        font: 1.16cqw Body;
+        color: #edfaff;
+        text-shadow: 0 0.15cqw 0.25cqw #03152b;
+      }
+      #review {
+        left: 50%;
+        bottom: 4%;
+        transform: translateX(-50%);
+        border-radius: 0.42cqw;
+        overflow: hidden;
+        white-space: nowrap;
+        gap: 1cqw;
+        background: #051831f7;
+      }
+      #angle {
+        width: 12.4cqw;
+        text-align: center;
+        color: var(--aqua);
+      }
+      #speed {
+        color: var(--yellow);
+      }
+      #seek {
+        width: 24cqw;
+        cursor: pointer;
+        height: 2.6cqw;
+        accent-color: var(--yellow);
+        margin: 0;
+      }
+      #aim {
+        width: 12.15cqw;
+        height: 3.88cqw;
+        right: 3.15%;
+        bottom: 3.74%;
+        background:
+          repeating-linear-gradient(90deg, transparent 0 0.72cqw, #a3deff34 0.72cqw 0.79cqw),
+          repeating-linear-gradient(0deg, #082440 0cqw 0.72cqw, #41617e 0.72cqw 0.79cqw);
+        border: 0.22cqw solid white;
+        border-bottom-color: var(--aqua);
+        border-radius: 0.19cqw;
+        cursor: crosshair;
+        touch-action: none;
+      }
+      #aim i,
+      #aim b {
+        position: absolute;
+        pointer-events: none;
+        transform: translate(-50%, -50%);
+        border-radius: 100%;
+      }
+      #aim i {
+        width: 1.25cqw;
+        aspect-ratio: 1;
+        background: var(--yellow);
+        border: 0.2cqw solid var(--ink);
+        box-shadow: 0 0 0 0.1cqw white;
+      }
+      #aim b {
+        width: 2.19cqw;
+        height: 1.35cqw;
+        bottom: 0;
+        background: #f84651;
+        transform: translateX(-50%);
+        border-radius: 1cqw 1cqw 0 0;
+      }
+      #guide.attack {
+        right: 17%;
+        bottom: 3.68%;
+      }
+      #guide.attack .hint {
+        display: none;
+      }
+      #modal,
+      #rotate,
+      #unavailable {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        background: #04172ccc;
+        text-align: center;
+        z-index: 10;
+        backdrop-filter: blur(5px);
+      }
+      #modal section {
+        background: #051933f5;
+        border-top: 0.27cqw solid var(--aqua);
+        padding: 2.4cqw 3.05cqw;
+        border-radius: 0.51cqw;
+        width: 49cqw;
+        text-align: left;
+        box-shadow: 0 2cqw 6cqw #00102580;
+      }
+      h1 {
+        font: 3.4cqw/1 Title;
+        margin: 0;
+        text-transform: uppercase;
+      }
+      p {
+        margin: 0.65em 0 1.1em;
+        color: #d4edf9;
+        font-size: 1.32cqw;
+      }
+      #modal button {
+        display: inline-flex;
+        margin-right: 0.65cqw;
+        min-height: 38px;
+      }
+      #bindings {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1cqw 1.63cqw;
+        margin: 1.66cqw 0 2.12cqw;
+      }
+      #bindings > div {
+        gap: 0.64cqw;
+        font: 1.42cqw Sport;
+        text-transform: uppercase;
+      }
+      #bindings .key {
+        color: var(--aqua);
+      }
+      #touch {
+        display: none;
+      }
+      .touch #stage {
+        width: min(81vw, 184dvh);
+      }
+      .touch #touch {
+        display: block;
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      #joystick,
+      #actions {
+        width: 9vw;
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        pointer-events: auto;
+      }
+      #joystick {
+        left: max(0.23vw, env(safe-area-inset-left));
+        aspect-ratio: 1;
+        background: #0b2944;
+        border: 0.25vw solid #5085a8;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+      }
+      #knob {
+        background: #60c5df;
+        border: 0.25vw solid #b1f5ff;
+        width: 50%;
+        height: 50%;
+        border-radius: 50%;
+      }
+      #actions {
+        right: max(0.23vw, env(safe-area-inset-right));
+        display: grid;
+        gap: 1.3vw;
+      }
+      #actions button {
+        min-height: 44px;
+        border-radius: 0.63vw;
+        background: #204362;
+        color: white;
+        font: 2vw Sport;
+        text-transform: uppercase;
+      }
+      button:disabled {
+        opacity: 0.52;
+      }
+      #actions #touchAction,
+      #actions button[aria-pressed="true"] {
+        color: var(--ink);
+        background: var(--yellow);
+        min-height: 52px;
+      }
+      #actions #touchAction {
+        font-size: 2.35vw;
+      }
+      .touch .key,
+      .touch #action,
+      .touch #pass,
+      .touch #guide.attack #caption .binding {
+        display: none;
+      }
+      .touch .hint {
+        font-size: 1.82cqw;
+        max-width: 49cqw;
+      }
+      .touch #tools .chip,
+      .touch #tools button {
+        height: 5.7cqw;
+        font-size: 1.7cqw;
+      }
+      .touch .icon {
+        width: 5.7cqw;
+        font-size: 2.6cqw !important;
+      }
+      .touch .primary,
+      .touch .secondary,
+      .touch #playback,
+      .touch #angle,
+      .touch #speed {
+        height: 6cqw;
+        font-size: 2.1cqw;
+        display: flex;
+        align-items: center;
+      }
+      .touch #angle {
+        width: 18cqw;
+      }
+      .touch #score {
+        height: 5.6cqw;
+        top: 3%;
+      }
+      .touch #score b {
+        font-size: 2.85cqw;
+      }
+      .touch #score span {
+        font-size: 1.6cqw;
+      }
+      .touch #score .brand {
+        font-size: 2.25cqw;
+      }
+      .touch #feed small {
+        font-size: 1.41cqw;
+      }
+      .touch #phase {
+        font-size: 3.67cqw;
+      }
+      .touch #receiver,
+      .touch .option {
+        font-size: 1.7cqw;
+      }
+      .touch #marker:after,
+      .touch #receiver:after,
+      .touch .option:after {
+        width: 2cqw;
+        height: 1.4cqw;
+      }
+      .touch #ring {
+        width: 4cqw;
+        height: 4cqw;
+      }
+      .touch #aim {
+        width: 19cqw;
+        height: 5.6cqw;
+        bottom: 3%;
+      }
+      .touch #guide.attack {
+        right: 24%;
+      }
+      .touch #modal section {
+        width: 67cqw;
+      }
+      .touch #bindings > div,
+      .touch #modal p,
+      .touch #bindings .key {
+        font-size: 1.92cqw;
+      }
+      .touch #bindings .key {
+        display: inline-flex;
+        height: 2.8cqw;
+      }
+      #rotate {
+        display: none;
+        padding: 26px;
+      }
+      #rotate h1,
+      #unavailable h1 {
+        font-size: 36px;
+      }
+      #rotate p,
+      #unavailable p {
+        font-size: 16px;
+      }
+      @media (orientation: portrait) {
+        #rotate {
+          display: grid;
+        }
+      }
+      #score .losses {
+        background: #12304c;
+      }
+      .option span,
+      #activeNo {
+        color: white;
+        background: #051e38ef;
+        display: flex;
+        align-items: center;
+        gap: 0.32cqw;
+        border-radius: 0.28cqw;
+        padding: 0.11cqw 0.47cqw;
+        font: 1.26cqw Sport;
+      }
+      .option:after {
+        background: white;
+      }
+      #receiver span {
+        background: var(--aqua);
+        color: #001d32;
+        font-size: 1.16cqw;
+        padding: 0.05cqw 0.38cqw;
+      }
+      #receiver:after {
+        background: var(--aqua);
+        width: 1.24cqw;
+        height: 0.74cqw;
+      }
+      .touch #receiver span {
+        font-size: 1.65cqw;
+      }
+      #activeNo {
+        background: var(--yellow);
+        color: #07192d;
+      }
+      .protected #activeNo {
+        background: var(--aqua);
+      }
+      #thief span,
+      .danger #activeNo {
+        background: #bb2631;
+        color: white;
+      }
+      #thief:after,
+      #marker.danger:after,
+      #marker.danger #energy i {
+        background: #ff7166;
+      }
+      #marker {
+        z-index: 1;
+      }
+      #guide.duel #pass {
+        background: var(--yellow);
+        color: #07223c;
+      }
+      #guide.duel #remaining {
+        font: 2.2cqw Sport;
+        color: white;
+      }
+      #pass {
+        padding-inline: 1.1cqw;
+      }
+      .touch #guide.duel #remaining {
+        font-size: 3.3cqw;
+      }
+      .touch .option span,
+      .touch #activeNo {
+        font-size: 1.75cqw;
+      }
+      .touch #guide.duel .hint {
+        margin-top: 0;
+      }
+      .touch #guide.duel {
+        bottom: 3.8%;
+      }
+      .touch #guide.attack #caption {
+        font-size: 1.6cqw;
+      }
+      .touch #guide.attack #caption strong {
+        font-size: 1.9cqw;
+      }
+      .touch #score > div {
+        padding-inline: 0.88cqw;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app">
+      <div id="stage">
+        <canvas id="pool" aria-label="3D water polo practice. Attack the right-hand goal."></canvas>
+        <div id="score">
+          <div class="brand">
+            <svg viewBox="0 0 45 32" fill="none" stroke="currentColor" stroke-width="5">
+              <path d="M7 8Q16 0 26 7T44 6M4 17Q13 9 23 16T41 15M1 26Q10 18 20 25T38 24" /></svg
+            >WATER POLO
+          </div>
+          <div class="goals"><span>GOALS</span><b id="goals">0</b></div>
+          <div class="saves"><span>STOPS</span><b id="saves">0</b></div>
+          <div class="losses"><span>LOST</span><b id="losses">0</b></div>
+          <div class="turn"><span>ATTACK</span><b id="attempt">01</b></div>
+        </div>
+        <div id="tools">
+          <a class="classic chip" href="/classic/">Classic</a>
+          <button id="device" class="chip" aria-label="Show controls">
+            <svg
+              id="padIcon"
+              viewBox="0 0 28 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <path d="M7 5h14c3 0 4 2 5 10 1 5-2 6-5 3l-3-3h-8l-3 3c-3 3-6 2-5-3C3 7 4 5 7 5Z" />
+              <path d="M7 10h4M9 8v4M18 11h.2M21 9h.2" /></svg
+            ><span id="scheme">Controller</span><i id="status"></i>
+          </button>
+          <button id="audio" class="icon" aria-label="Mute sounds" title="Sound (M)">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <path d="M3 9h4l5-4v14l-5-4H3Z" />
+              <path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14" />
+            </svg>
+          </button>
+          <button id="pause" class="icon" aria-label="Pause drill" title="Pause (Esc)">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4h5v16H5zM14 4h5v16h-5z" /></svg>
+          </button>
+        </div>
+        <div id="marker">
+          <span id="activeNo" hidden></span>
+          <div id="energy"><i></i></div>
+        </div>
+        <div id="receiver"><span>#6</span></div>
+        <div id="thief" class="option" hidden><span></span></div>
+        <svg id="ring" viewBox="0 0 60 60" fill="none" hidden>
+          <circle cx="30" cy="30" r="20" stroke="#071d36" stroke-opacity=".85" stroke-width="8" />
+          <circle cx="30" cy="30" r="20" stroke="white" stroke-width="3" />
+          <circle id="power" cx="30" cy="30" r="20" stroke="#ffdc2f" stroke-width="5" pathLength="100" />
+          <circle cx="30" cy="30" r="5" fill="#ffdb3a" stroke="#071d36" stroke-width="2" />
+        </svg>
+        <div id="feed">
+          <small id="eyebrow">Attack drill</small>
+          <div id="phase" aria-live="polite">Keeper outlet</div>
+        </div>
+        <div id="guide">
+          <div class="ribbon">
+            <span id="caption"></span><button class="secondary" id="pass" hidden></button
+            ><button class="primary" id="action"></button>
+          </div>
+          <div class="hint" id="tip"></div>
+        </div>
+        <div id="aim" hidden aria-label="Shot target"><b id="guard"></b><i id="pin"></i></div>
+        <div id="outcome" hidden>
+          <div class="result">
+            <button class="secondary" id="replay">Replay</button
+            ><button class="primary" id="retry">Next attack</button>
+          </div>
+          <div id="advice" class="hint"></div>
+        </div>
+        <div id="review" hidden>
+          <button class="secondary" id="playback">Pause</button><span id="angle"></span
+          ><input
+            id="seek"
+            aria-label="Replay position"
+            type="range"
+            min="0"
+            max="1"
+            value="0"
+            step="1"
+          /><span id="speed">0.4×</span><button class="primary" id="exit">Back</button>
+        </div>
+        <div id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modalHeading">
+          <section>
+            <h1 id="modalHeading">Paused</h1>
+            <p id="explain"></p>
+            <div id="bindings"></div>
+            <button class="primary" id="resume">Resume</button
+            ><button class="secondary" id="restart">Restart drill</button>
+          </section>
+        </div>
+      </div>
+      <div id="touch">
+        <div id="joystick"><div id="knob"></div></div>
+        <div id="actions">
+          <button id="shield" aria-pressed="false">Shield</button
+          ><button id="sprint" aria-pressed="false">Sprint</button><button id="give" hidden>Pass</button
+          ><button id="touchAction">Pass</button>
+        </div>
+      </div>
+      <div id="rotate">
+        <h1>Water Polo</h1>
+        <p>Rotate your phone to landscape to play.</p>
+      </div>
+      <div id="unavailable" hidden>
+        <h1>3D unavailable</h1>
+        <p>This drill needs a working WebGL 2 graphics context. Try enabling hardware acceleration.</p>
+        <a class="classic" href="/classic/">Play Water Polo Classic</a>
+      </div>
+    </main>
+    <!-- GAME_BUNDLE -->
+  </body>
+</html>
