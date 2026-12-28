@@ -2,6 +2,9 @@
 
 Play a 3D attack drill at `/` or the original 90-second match at `/classic/`. Both games run in the browser. The Cloudflare Worker serves the games and exposes worker information at `/api/info`.
 
+For future gameplay changes, see the [water polo rules guide](docs/water-polo-rules.md).
+It covers World Aquatics and Dutch KNZB matches. The current game simplifies both.
+
 ## Run locally
 
 ```sh
