@@ -61,15 +61,28 @@ function lift(a) {
     0.072 * Math.sin(a.swing * Math.PI)
   );
 }
+function sweepGrip(a, grip) {
+  const low = pose(-0.31, (0.134 - lift(a)) / size, 0.46, vec(-0.22, -0.78, 0.58), vec(-0.4, 0.32, 0.92));
+  const set = blend(grip, low, a.load);
+  const u = a.swing;
+  const wide = pose(-0.62, -0.12, 0.34, vec(-0.8, -0.26, 0.2), vec(-0.3, 0.02, 0.96));
+  if (u <= 0.4) return blend(set, wide, u / 0.4);
+  const release = pose(-0.72, -0.025, 0.095, vec(-0.93, 0.18, -0.23), vec(-0.23, -0.06, 0.95));
+  if (u <= 0.78) return blend(wide, release, (u - 0.4) / 0.38);
+  const finish = pose(-0.52, -0.11, -0.28, vec(-0.45, -0.67, -0.69), vec(-0.9, 0.17, 0.1));
+  return blend(release, finish, ease((u - 0.78) / 0.22));
+}
 function delivery(a) {
   const high = pose(-0.366, 0.285, 0.212, vec(0.58, 0.78, 0.23), vec(0.12, 0.22, -0.95));
   const reach = pose(-0.32, 0.37, 0.548, vec(0.05, 0.46, 1), vec(0.12, 1, -0.38));
   const cocked = pose(-0.421, 0.445, -0.274, vec(0.12, 0.55, 0.88), vec(0.12, 0.87, -0.52));
-  const grip = blend(blend(high, reach, a.take), cocked, a.load);
+  const grip = blend(high, reach, a.take);
+  if (!a.sweep) blend(grip, cocked, a.load);
   if (a.shield) {
     const protectedGrip = pose(-0.438, 0.294, -0.285, vec(0.54, 0.825, 0.19), vec(-0.11, 0.22, -0.969));
     blend(grip, protectedGrip, a.shield * (1 - a.load));
   }
+  if (a.sweep) return sweepGrip(a, grip);
   const u = a.swing;
   if (u > 0) {
     const whip = pose(-0.318, 0.61, 0.038, vec(0.09, 0.24, 1));
@@ -137,6 +150,10 @@ export function skeleton(a) {
     (0.28 * Math.cos(f) - 0.12 * (a.bank || 0)) * swim - 0.22 * a.lean - 0.074 * load - 0.117 * a.slide,
     "YXZ",
   );
+  if (a.sweep) {
+    body.y = 0.14 * take + 0.45 * load - 0.82 * swing;
+    body.z += 0.22 * load;
+  }
   const head = vec(0, 0.195, 0.037).applyEuler(body);
   head.y += 0.074 * swim;
   const gaze = new Euler(
@@ -193,6 +210,7 @@ export function skeleton(a) {
       elbow.lerp(vec(-0.58, 0.116, -0.219), load);
       elbow.lerp(vec(-0.366, 0.157, 0.478), ease(swing / 0.48));
       elbow.lerp(vec(-0.393, -0.025, 0.291), ease((swing - 0.55) / 0.43));
+      if (a.sweep) elbow.lerp(vec(-0.52, -0.21, 0.23 - 0.45 * swing), Math.max(load, swing));
       pole.lerp(elbow, handling);
     } else if (i === 1 && handling > 0) {
       blend(

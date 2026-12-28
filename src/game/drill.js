@@ -1,3 +1,4 @@
+import { atCentre, planAttack, supportVelocity } from "./tactics.js";
 import { roster } from "./roster.js";
 import { exposed, reachFor, cleanTouch } from "./contest.js";
 import {
@@ -21,11 +22,13 @@ function smooth(t) {
   return t * t * (3 - 2 * t);
 }
 const POWER_MS = 350;
+const planInterval = 0.38;
 export const step = 1 / 120;
 const direction = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 const delta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const shotSwing = 0.165,
+  sweepSwing = 0.135,
   passSwing = 0.097,
   passSpeed = 15.8;
 const keeperX = goalLine - 0.51;
@@ -56,7 +59,6 @@ function actor(x, z, dir, index) {
     index,
     cap,
     energy: 1,
-    cut: 0,
     reach: 0,
     transfer: 0,
     grabX: 0,
@@ -78,6 +80,7 @@ function actor(x, z, dir, index) {
     take: 0,
     load: 0,
     swing: 0,
+    sweep: false,
     pickup: 0,
     block: 0,
     lean: 0,
@@ -120,6 +123,7 @@ function follow(a, dt) {
   a.carry = a.pickup = 1 - smooth((t - 0.127) / 0.23);
   if (t > 0.36) {
     a.recover = 0;
+    a.sweep = false;
     a.swing = a.carry = a.pickup = a.load = 0;
   }
 }
@@ -214,6 +218,10 @@ export class Drill {
     this.shielding = this.sprinting = this.passHeld = this.held = this.regained = false;
     this.selection = this.queued = this.shot = this.throwing = this.route = this.thief = null;
     this.motion = { x: 0, z: 0 };
+    this.plan = null;
+    this.helper = null;
+    this.crashSide = 0;
+    this.fieldPlayers = [...this.attackers, ...this.defenders];
     this.targets = this.attackers.slice(1);
     this.selected = this.targets[0];
     this.attempt = this.goals + this.saves + this.blocks + this.losses + 1;
@@ -263,18 +271,19 @@ export class Drill {
   }
   choose(x = 0, z = 0, ms = 0) {
     const from = this.incoming ? this.throwing.receiver : this.you;
-    const candidates = this.attackers.filter((p) => p !== from);
+    const [a, b] = this.attackers.filter((p) => p !== from);
     const power = unit(ms / 490);
-    const preference = mix(4.3, 16, power);
-    const score = (a) => {
-      const dx = a.x - from.x,
-        dz = (a.z - from.z) * 0.55;
+    const rangeA = distance(from, a),
+      rangeB = distance(from, b);
+    const preference = mix(Math.min(4.3, rangeA, rangeB), Math.max(16, rangeA, rangeB), power);
+    const score = (receiver, range) => {
+      const dx = receiver.x - from.x,
+        dz = (receiver.z - from.z) * 0.55;
       const angle =
         Math.hypot(x, z) > 0.14 ? (dx * x + dz * z) / (Math.hypot(dx, dz) * Math.hypot(x, z) || 1) : 0;
-      return angle - 0.033 * Math.abs(distance(from, a) - preference);
+      return angle - 0.033 * Math.abs(range - preference);
     };
-    const [a, b] = candidates;
-    return score(a) >= score(b) ? a : b;
+    return score(a, rangeA) >= score(b, rangeB) ? a : b;
   }
   beginPass(input) {
     if (this.held || this.passHeld || !(this.phase === "attack" || this.incoming)) return;
@@ -298,33 +307,38 @@ export class Drill {
   pass(receiver = this.selected) {
     if (this.held || !this.attackers.includes(receiver)) return;
     if (this.incoming && receiver !== this.throwing.receiver) {
-      this.queued = receiver;
+      this.queued = { receiver };
       return;
     }
     if (this.phase !== "attack" || receiver === this.you) return;
     this.passHeld = false;
     this.wind(this.you, receiver);
   }
+  get canSweep() {
+    if (this.passHeld || this.held || this.queued) return false;
+    if (this.incoming) return atCentre(this.throwing.receiver);
+    return this.phase === "attack" && atCentre(this.you);
+  }
+  sweep() {
+    if (this.canSweep) this.shoot(0, true);
+  }
   release(ms) {
     if (!this.held) return;
     this.held = false;
+    this.shoot(ms, false);
+  }
+  shoot(ms, sweep) {
     if (this.incoming) {
-      this.queued = ms;
+      this.queued = { ms, sweep };
       return;
     }
     if (this.phase !== "attack") return;
     const power = ms >= POWER_MS;
-    this.charge = unit(ms / POWER_MS);
-    this.shot = planShot(
-      this.you.x,
-      this.you.z,
-      power,
-      this.opening,
-      this.selection,
-      this.charge,
-      this.keeper.z,
-    );
+    this.charge = sweep ? 0.57 : unit(ms / POWER_MS);
+    const aim = sweep ? { x: this.target.z / 1.275, height: 0.265 } : this.selection;
+    this.shot = planShot(this.you.x, this.you.z, power, this.opening, aim, this.charge, this.keeper.z);
     this.shot.first = this.opening;
+    this.shot.sweep = this.you.sweep = sweep;
     this.wind(this.you, null);
   }
   cancel() {
@@ -337,10 +351,11 @@ export class Drill {
   }
   wind(a, receiver) {
     const target = receiver ?? { x: goalLine, z: this.shot.aim };
-    const rotation = delta(a.turn, direction(a, target));
-    const prep = receiver
-      ? Math.max(0.069, 0.11 * (1 - a.load), Math.abs(rotation) * 0.062, 0.17 * (1 - a.carry))
-      : Math.max(0.065, 0.244 * (1 - a.load), Math.abs(rotation) * 0.137, 0.308 * (1 - a.carry));
+    const rotation = delta(a.turn, direction(a, target) + (a.sweep ? Math.PI / 2 : 0));
+    const prep =
+      receiver || a.sweep
+        ? Math.max(0.069, 0.11 * (1 - a.load), Math.abs(rotation) * 0.062, 0.17 * (1 - a.carry))
+        : Math.max(0.065, 0.244 * (1 - a.load), Math.abs(rotation) * 0.137, 0.308 * (1 - a.carry));
     this.throwing = { a, receiver, rotation, prep, from: { ...a }, facing: receiver?.turn };
     if (!receiver) {
       const k = this.keeper,
@@ -373,7 +388,13 @@ export class Drill {
     for (const d of this.defenders) d.reach = 0;
     this.focus = a.index;
     this.enter(receiver ? "passing" : "release");
+    this.helper = null;
+    this.crashSide = 0;
     if (receiver) {
+      if (!a.isKeeper) {
+        const teammates = this.attackers.filter((player) => player !== receiver);
+        this.plan = planAttack(receiver, teammates, this.defenders, null, a);
+      }
       this.motion.x = receiver.speed * Math.sin(receiver.travel);
       this.motion.z = receiver.speed * Math.cos(receiver.travel);
     } else {
@@ -413,7 +434,7 @@ export class Drill {
   }
   windup(t, dt) {
     const { a, receiver, rotation, prep, from, facing } = this.throwing;
-    const windTime = receiver ? passSwing : shotSwing;
+    const windTime = receiver ? passSwing : a.sweep ? sweepSwing : shotSwing;
     const u = smooth(t / prep);
     a.turn = from.turn + rotation * smooth(t / (prep + 0.04));
     a.shield = from.shield * (1 - u);
@@ -509,7 +530,9 @@ export class Drill {
         : this.held || !n
           ? direction(p, { x: goalLine, z: this.target.z })
           : Math.atan2(v.x, v.z);
-    const yaw = delta(p.turn, target);
+    const setAtCentre =
+      this.crashSide && this.elapsed < 0.6 && !n && !this.shielding && !this.passHeld && !this.held;
+    const yaw = setAtCentre ? 0 : delta(p.turn, target);
     p.bank = mix(p.bank, clamp(yaw, -1, 1) * unit(p.speed / 2), dt * 8);
     p.turn += clamp(yaw * dt * 12, -dt * 8.6, dt * 8.6) * smooth((this.elapsed - 0.07) / 0.122);
     this.support(dt);
@@ -525,12 +548,15 @@ export class Drill {
     }
     p.load = mix(p.load, this.held ? (0.25 + 0.75 * this.charge) * p.carry : 0, dt * 16);
   }
-  possess(p, regained = false) {
+  possess(p, { regained = false, passer }) {
     this.regained = regained;
     this.you = p;
     this.focus = p.index;
     this.defender = this.defenders[this.attackers.indexOf(p)];
     this.targets = this.attackers.filter((a) => a !== p);
+    this.plan = planAttack(p, this.targets, this.defenders, null, passer);
+    this.rethinkAt = this.time + planInterval;
+    this.recoverUntil = this.time + 0.35;
     if (!this.passHeld) this.selected = this.choose();
     this.pressure = 0;
     this.shielding = this.sprinting = false;
@@ -543,50 +569,76 @@ export class Drill {
     const k = this.keeper;
     const slide = clamp(0.24 * p.z, -0.81, 0.81);
     k.z += clamp(slide - k.z, -dt * 2, dt * 2);
+    if (!this.plan) return;
+    if (this.phase === "attack" && this.time >= this.rethinkAt) {
+      this.plan = planAttack(p, this.targets, this.defenders, this.plan);
+      this.rethinkAt = this.time + planInterval;
+    }
+    const { runner, drive, support } = this.plan;
+    const response = 1 - Math.exp(-dt * 8);
     for (const a of this.targets) {
       if (a === p) continue;
       const x = a.x,
         z = a.z;
-      const lane = a.cap === 8 ? -1 : a.cap === 9 ? 1 : 0;
-      const base = lane ? clamp(p.x + 3.46, 4.6, 8.48) : clamp(p.x - 2.67, 0.35, 6.1);
-      const width = lane ? lane * 5.87 + p.z * 0.12 : -p.z * 0.17;
-      let tx = base,
-        tz = width;
-      if (a.cut > 0) {
-        a.cut = Math.max(0, a.cut - dt);
-        tx = Math.min(maxX - 0.35, a.cutX);
-        tz = a.cutZ;
-      }
-      if (Math.hypot(tx - p.x, tz - p.z) < 3.15) {
-        tz = clamp(p.z + (p.z > width ? -1 : 1) * 3.65, -7.7, 7.7);
-        tx = clamp(p.x - 2.1, minX, maxX);
-      }
-      const rate = Math.min(
-        2.5 * dt,
-        ((a.cut > 0 ? 2.54 : 1.55) * dt) / Math.max(0.01, Math.hypot(tx - x, tz - z)),
-      );
-      a.x += rate * (tx - x);
-      a.z += rate * (tz - z);
-      separate(a, p, 1.94);
-      for (const other of this.attackers) if (other !== a && other !== p) separate(a, other, 2.1);
-      a.turn += clamp(delta(a.turn, direction(a, p)), -dt * 5.6, dt * 5.6);
+      const driving = a === runner;
+      const target = driving ? drive : support;
+      const velocity = supportVelocity(a, target, this.fieldPlayers, driving ? 3.35 : 2.55);
+      const speed = Math.min(a.speed, 3.35);
+      const vx = mix(speed * Math.sin(a.travel), velocity.x, response);
+      const vz = mix(speed * Math.cos(a.travel), velocity.z, response);
+      a.x = clamp(x + vx * dt, minX, maxX);
+      a.z = clamp(z + vz * dt, -wide, wide);
+      separate(a, p, 1.65);
+      for (const other of this.attackers) if (other !== a && other !== p) separate(a, other, 1.65);
       movement(a, x, z, dt);
-      a.tread = unit(a.speed / 2);
-      a.swim = 0;
+      const swimming = a.speed > 1.3 && distance(a, target) > 0.65;
+      const heading = swimming ? a.travel : direction(a, p);
+      a.turn += clamp(delta(a.turn, heading), -dt * 6.4, dt * 6.4);
+      a.tread = unit(a.speed / 2) * (1 - a.swim);
       a.energy = unit(a.energy + dt * 0.22);
     }
+  }
+  coverDrive(primary, paired) {
+    if (this.phase !== "attack" || this.time < this.recoverUntil) return;
+    const { runner, outlet, drive } = this.plan;
+    const guard = this.defenders[this.attackers.indexOf(outlet)];
+    const help = guard === primary ? paired : guard;
+    const dangerous = runner.x > 5.6 && Math.abs(runner.z) < 4.5 && distance(this.you, runner) > 3.2;
+    if (this.helper) {
+      if (!dangerous || this.time >= this.helpUntil || this.helper !== help) {
+        this.helper = null;
+        this.recoverUntil = this.time + 1.7;
+      }
+    } else if (dangerous && runner.speed > 1.35 && drive.x > runner.x + 0.25) {
+      this.helper = help;
+      this.helpUntil = this.time + 1.26;
+    }
+  }
+  coverCentre(p, paired) {
+    if (this.crashSide && !atCentre(p)) {
+      this.crashSide = 0;
+      this.helper = null;
+      this.recoverUntil = this.time + 1.7;
+    }
+    if (this.phase !== "pass" || this.crashSide || !atCentre(p)) return;
+    const [a, b] = this.defenders.filter((d) => d !== paired);
+    this.helper = distance(a, p) < distance(b, p) ? a : b;
+    this.crashSide = Math.sign(this.helper.z - p.z || 1);
   }
   defence(dt, p = this.you) {
     const b = this.ball;
     this.cooldown = Math.max(0, this.cooldown - dt);
     const canPress = this.phase === "attack" && !this.cooldown && !this.held && !this.shielding;
     const paired = this.defenders[this.attackers.indexOf(p)];
+    this.coverCentre(p, paired);
     let primary = paired;
     for (const d of this.defenders) {
+      if (this.crashSide && d === this.helper) continue;
       if (distance(p, d) + 0.64 < distance(p, primary)) primary = d;
     }
     if (primary !== this.defender) this.pressure = 0;
     this.defender = primary;
+    if (!this.crashSide) this.coverDrive(primary, paired);
     for (const [i, d] of this.defenders.entries()) {
       const x = d.x,
         z = d.z;
@@ -596,7 +648,9 @@ export class Drill {
         : d === paired
           ? this.attackers[this.defenders.indexOf(primary)]
           : this.attackers[i];
-      const gap = distance(mark, d);
+      const crash = d === this.helper && this.crashSide !== 0;
+      const watch = d === this.helper ? (crash ? p : this.plan.runner) : mark;
+      const gap = distance(watch, d);
       const close = onBall && canPress && exposed(p, b, d);
       const holdOff = onBall ? (this.shielding ? 1.52 : 2.06) : 1.5;
       let tx = clamp(
@@ -605,6 +659,13 @@ export class Drill {
         goalLine - 1.42,
       );
       let tz = (mark.z * (goalLine - tx)) / (goalLine - mark.x) - 0.115;
+      if (crash) {
+        tx = p.x;
+        tz = p.z + this.crashSide * 1.14;
+      } else if (d === this.helper) {
+        tx = mix(tx, watch.x + 1.2, 0.72);
+        tz = mix(tz, watch.z * 0.55, 0.72);
+      }
       if (close) {
         const heading = direction(p, { x: goalLine, z: 0 });
         tx = b.x + 0.54 * Math.sin(heading) - 0.12 * Math.cos(heading);
@@ -612,15 +673,15 @@ export class Drill {
       }
       const rate = Math.min(
         dt * 8,
-        ((close ? 2.35 : onBall ? 3.48 : 2.6) * dt) / Math.max(0.01, Math.hypot(tx - x, tz - z)),
+        ((close ? 2.35 : onBall || crash ? 3.48 : 2.6) * dt) / Math.max(0.01, Math.hypot(tx - x, tz - z)),
       );
       d.x += (tx - x) * rate;
       d.z += (tz - z) * rate;
       for (const a of this.attackers) separate(d, a, onBall && a === p ? 0.87 : 1.1);
       for (const other of this.defenders) if (d !== other) separate(d, other, 1.04);
-      const look = close ? direction(d, b) + 0.45 : direction(d, mark);
+      const look = close ? direction(d, b) + 0.45 : direction(d, watch);
       d.turn += clamp(delta(d.turn, look), -dt * 9, dt * 9);
-      const up = gap < 5.4 && d.x > mark.x - 0.15 && (!close || distance(d, b) > 1.05);
+      const up = gap < 5.4 && d.x > watch.x - 0.15 && (!close || distance(d, b) > 1.05);
       d.guard = clamp(d.guard + dt * (up ? 4.6 : -6.7), 0, 1);
       d.cover = mix(d.cover, clamp((b.z - p.z) * 0.36, -0.21, 0.17), dt * 8);
       movement(d, x, z, dt);
@@ -644,6 +705,8 @@ export class Drill {
     }
   }
   transferBall(loser, winner) {
+    this.plan = this.helper = null;
+    this.crashSide = 0;
     const stolen = winner.role === "defender";
     this.thief = stolen ? winner : loser;
     this.chaseSide = 0;
@@ -666,12 +729,33 @@ export class Drill {
     if (stolen) this.steals++;
     else this.wonBack++;
   }
+  clearChaseLane(dt, escape) {
+    const d = this.thief;
+    const dx = Math.sin(escape),
+      dz = Math.cos(escape);
+    for (const a of this.fieldPlayers) {
+      if (a === this.you || a === d) continue;
+      const x = a.x,
+        z = a.z;
+      const ahead = (x - d.x) * dx + (z - d.z) * dz;
+      const side = (x - d.x) * dz - (z - d.z) * dx;
+      if (ahead > -0.5 && ahead < 4.5 && Math.abs(side) < 2.2) {
+        const slide = Math.sign(side || 1) * Math.min(dt * 2.35, 2.2 - Math.abs(side));
+        a.x = clamp(x + slide * dz, Math.min(x, minX), Math.max(x, maxX));
+        a.z = clamp(z - slide * dx, -wide, wide);
+        for (const other of this.fieldPlayers) if (other !== a) separate(a, other, 0.89);
+        a.turn += clamp(delta(a.turn, direction(a, d)), -dt * 6.4, dt * 6.4);
+      }
+      movement(a, x, z, dt);
+    }
+  }
   chase(input, dt) {
     const p = this.you,
       d = this.thief;
     const x = d.x,
       z = d.z;
     const escape = direction(d, { x: -goalLine, z: d.z * 0.32 });
+    this.clearChaseLane(dt, escape);
     const aheadOfPath = (p.x - x) * Math.sin(escape) + (p.z - z) * Math.cos(escape);
     const lateral = (p.x - x) * Math.cos(escape) - (p.z - z) * Math.sin(escape);
     if (!this.chaseSide) this.chaseSide = lateral < 0 ? -1 : 1;
@@ -752,7 +836,7 @@ export class Drill {
           a.pickup = 0;
           this.enter("chase");
         } else {
-          this.possess(a, true);
+          this.possess(a, { regained: true });
           this.cooldown = 1.42;
           this.thief = null;
         }
@@ -776,14 +860,8 @@ export class Drill {
       b.spin += dt * 8;
       if (t >= duration - 1e-8) {
         const passer = this.throwing.a;
-        if (!passer.isKeeper) {
-          this.passes++;
-          passer.cut = 0.93;
-          passer.cutX = passer.x + 2.35;
-          passer.cutZ = passer.z + (passer.z < receiver.z ? -0.55 : 0.55);
-        }
-        receiver.cut = 0;
-        this.possess(receiver);
+        if (!passer.isKeeper) this.passes++;
+        this.possess(receiver, { passer });
         gather(receiver, 0);
         Object.assign(b, ballAtHand(receiver));
         this.sound("catch");
@@ -793,11 +871,8 @@ export class Drill {
       if (this.queued !== null && t >= 0.058) {
         const queued = this.queued;
         this.queued = null;
-        if (typeof queued === "object") this.pass(queued);
-        else {
-          this.held = true;
-          this.release(queued);
-        }
+        if (queued.receiver) this.pass(queued.receiver);
+        else this.shoot(queued.ms, queued.sweep);
       }
     } else if (this.phase === "flight") {
       const s = this.shot,

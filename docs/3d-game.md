@@ -15,13 +15,22 @@ Field players handle the ball with one hand. Only a keeper in their own six-metr
 
 ## Team positioning
 
-The two wings spread out around #6. The passer cuts forward briefly. Each defender marks an attacker and a closer defender can take over pressure.
+One attacker drives towards goal while the other offers a shorter return pass. They read the defenders, the ball carrier’s direction and the space between both passing lanes. A wing pass can send the far attacker towards centre. A passer with a better route can make that run instead. The spacing follows the [USA Water Polo camp notes](https://www.txwaterpolo.com/wp-content/uploads/2019/09/2017-GIRLS-Holiday-Camp.pdf#page=21).
 
-Future positioning work can build on the [USA Water Polo camp notes on spacing](https://www.txwaterpolo.com/wp-content/uploads/2019/09/2017-GIRLS-Holiday-Camp.pdf#page=21).
+Try passing from #6 to #8 and holding LT / L2. Watch #9 cut inside. If blue #4 leaves #6 to help, pass back to #6 before #4 recovers. To try the inside finish, wait for #9 to reach the front of goal and pass to #9 instead.
 
-1. After #6 passes to #8, cut towards goal if #4 turns to help. Otherwise widen for a return pass.
-2. When #6 drives inside, rotate #9 back to keep two passing options. Check the line of the ball inside the goal area before sending a receiver forward.
-3. Compare defender reach time with ball arrival time. Test a flat pass and a lofted pass over the same arm before allowing interceptions.
+## Playing centre-forward
+
+The drill treats the central five metres across the pool within 5.25 m of the goal line as the centre position. Any white field player can fill it. These distances are game settings.
+
+- **Sweep.** Aim towards a post with the right stick and tap RT / R2, E or the touch Sweep button. You can queue it in the final 260 ms of an entry pass. The centre brings the ball down in one hand, turns the hips and sweeps a long arm low across the water. Use it when the shooting side is open.
+- **Overarm.** If you have room to turn, hold B / ○ or Space and release for a normal shot. A sweep has a fixed low release and needs no charge.
+- **Pass out.** A perimeter defender can leave their mark as the entry pass travels. If both defenders close the shooting lane, pass back to the free teammate. The helper returns when the ball moves out.
+- **Backhand (planned).** When the defender takes away the shooting side, step towards the pass, control it with one hand and snap the wrist to finish behind the body on the opposite side. This needs a separate release animation and a check for room behind the shoulder.
+
+The [TISCA coaching manual, pp. 21–22](https://www.txwaterpolo.com/wp-content/uploads/2019/09/TISCA-Water-Polo-High-School-Coaching-Manual.pdf#page=21) distinguishes the strong-side sweep from the weak-side backhand. Pete Snyder covers [centre pickups and shot selection on pp. 60–63](https://collegiatewaterpolo.org/wp-content/uploads/2023/05/Snyder-water-polo-book.pdf#page=60) and [help defence on pp. 76–77](https://collegiatewaterpolo.org/wp-content/uploads/2023/05/Snyder-water-polo-book.pdf#page=76). An early drop covers space before the pass. A crash starts as the ball travels into centre.
+
+The drill still delivers the pass to the receiver’s hand. A future water pass should land in front of the centre so the player can step out to collect it. Before adding interceptions, compare defender reach time with arrival time for flat and lofted passes over the same arm.
 
 ## Replay release check
 

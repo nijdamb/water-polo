@@ -126,7 +126,7 @@ function resetAttack() {
   dirty = true;
 }
 function help() {
-  const [a, , x, y, lb, rt, startKey] = names();
+  const [a, b, x, y, lb, rt, startKey] = names();
   const ctrl = scheme === "pad",
     touch = scheme === "touch";
   el("modalHeading").textContent = lost ? "Controller disconnected" : "Paused";
@@ -149,7 +149,8 @@ function help() {
         [trigger(), "Hold to shield"],
         ["R3", "Centre aim"],
         [a, "Pass or chase"],
-        [rt, "Hold, release to fire"],
+        [b, "Hold, release to fire"],
+        [rt, "Sweep at centre"],
         [startKey, "Pause"],
       ]
     : touch
@@ -160,6 +161,7 @@ function help() {
           ["Pass", "Outlet to #6"],
           ["Stick", "Aim pass"],
           ["Shoot", "Hold for power"],
+          ["Sweep", "At centre"],
           ["Drag", "Aim"],
         ]
       : [
@@ -170,6 +172,7 @@ function help() {
           ["C", "Centre aim"],
           ["F", "Pass or chase"],
           ["Space", "Outlet or shoot"],
+          ["E", "Sweep at centre"],
           ["P", "Pause"],
         ];
   if (REPLAY_ENABLED && !touch) items.push([ctrl ? x : "V", "Replay attack"], ["← →", "Step replay"]);
@@ -302,6 +305,7 @@ function toggleStance(name) {
   el("sprint").setAttribute("aria-pressed", String(sprint));
   el("shield").setAttribute("aria-pressed", String(shield));
 }
+el("sweep").onclick = () => game.sweep();
 el("sprint").onclick = () => toggleStance("sprint");
 el("shield").onclick = () => toggleStance("shield");
 for (const b of [el("action"), el("touchAction")]) {
@@ -413,6 +417,7 @@ window.addEventListener("keydown", (e) => {
       "r",
       "v",
       "f",
+      "e",
     ].includes(k) &&
     !k.startsWith("arrow")
   )
@@ -435,6 +440,10 @@ window.addEventListener("keydown", (e) => {
   if (replayAt >= 0) {
     if (k === " ") toggleReplay();
     if (k === "arrowleft" || k === "arrowright") seek(k === "arrowright" ? 1 : -1);
+    return;
+  }
+  if (k === "e") {
+    game.sweep();
     return;
   }
   if (k === "f") {
@@ -497,11 +506,11 @@ function controllers(dt) {
   }
   if (paused) {
     if (down.includes("restart")) restart();
-    else if (down.includes("confirm") || down.includes("back")) pause(false);
+    else if (down.includes("confirm") || down.includes("shot")) pause(false);
     return;
   }
   if (replayAt >= 0) {
-    if (down.includes("back")) {
+    if (down.includes("shot")) {
       stopReplay();
       return;
     }
@@ -516,12 +525,12 @@ function controllers(dt) {
     return;
   }
   if (game.phase === "ready") {
-    if (down.includes("confirm") || down.includes("pass") || down.includes("shot")) press("pad");
+    if (down.includes("confirm")) press("pad");
     return;
   }
-  if (up.includes("confirm") || up.includes("pass")) endGive();
+  if (up.includes("confirm")) endGive();
   if (game.duringChase) {
-    if (down.includes("confirm") || down.includes("pass")) beginGive();
+    if (down.includes("confirm")) beginGive();
     return;
   }
   if (game.phase === "attack" || game.incoming) {
@@ -531,7 +540,8 @@ function controllers(dt) {
       const diagonal = Math.hypot(x, y) / Math.max(Math.abs(x), Math.abs(y));
       game.aim(x * diagonal, y * diagonal);
     } else if (!game.selection) game.aim(0, 0);
-    if (down.includes("confirm") || down.includes("pass")) beginGive();
+    if (down.includes("confirm")) beginGive();
+    else if (down.includes("sweep")) game.sweep();
     else if (down.includes("shot")) press("pad");
   }
   if (up.includes("shot")) release("pad");
@@ -577,7 +587,7 @@ function phaseLabel(g, regain) {
       return "Goal!";
     case "flight":
     case "release":
-      return "Shot on goal";
+      return g.shot.sweep ? "Sweep shot" : "Shot on goal";
     case "passing":
     case "pass":
       return "Pass to #" + g.throwing.receiver.cap;
@@ -588,8 +598,23 @@ function resultAdvice(shot) {
   if (shot.first) return "Opening save complete. Your next shot can score.";
   if (shot.blocked) return "Move sideways or pass to open a shooting lane.";
   if (!shot.save) return "Try the opposite corner next time.";
+  if (shot.sweep) return "Aim the sweep towards a post or pass back out.";
   if (!shot.power) return "Hold until the ring fills for a power shot.";
   return Math.abs(shot.aim) < 0.74 ? "Aim closer to a post." : "Shoot across the keeper or move closer.";
+}
+function attackCaption(g, ctrl, touch, lb, rt) {
+  const meter = '<span id="fill"><i></i></span>';
+  if (g.held) return "<strong>" + (g.charge >= 1 ? "Power shot" : "Charging") + "</strong>" + meter;
+  if (g.passHeld) return binding(ctrl ? "LS" : touch ? "Stick" : "WASD", "Aim pass") + meter;
+  if (g.pressure > 0)
+    return "<strong>" + (touch ? "Tap Shield" : (ctrl ? trigger() : "Q") + "  Shield") + "</strong>";
+  if (touch) return g.canSweep ? "<strong>Tap a post to aim</strong>" : "<strong>Stick to aim pass</strong>";
+  const aim = binding(ctrl ? "RS" : "IJKL", "Aim");
+  if (g.canSweep) return binding(ctrl ? rt : "E", "Sweep") + aim;
+  const stance = g.shielding
+    ? binding(ctrl ? trigger() : "Q", "Release to swim")
+    : binding(ctrl ? lb : "Shift", "Sprint") + binding(ctrl ? trigger() : "Q", "Shield");
+  return binding(ctrl ? "LS" : "WASD", g.shielding ? "Move" : "Swim") + stance + aim;
 }
 function display() {
   const g = game,
@@ -615,6 +640,7 @@ function display() {
     !!pad.active,
     g.focus,
     g.incoming,
+    g.canSweep,
     frozen,
     g.passHeld,
     g.selected.cap,
@@ -655,6 +681,7 @@ function display() {
     el("feed").hidden = review;
     el("outcome").hidden = !result || review;
     el("review").hidden = !review;
+    el("sweep").hidden = !g.canSweep || review;
     el("shield").disabled = !attack;
     el("sprint").disabled = !attack && !chase;
     marks.marker.classList.toggle("protected", g.shielding && !g.held);
@@ -706,20 +733,8 @@ function display() {
         ? "Hold Chase to reach for the ball."
         : "Close from the side and hold " + passKey + " to reach for the ball.";
     } else if (attack) {
-      el("action").innerHTML = cmd(rt, "Space", g.held ? "Release" : "Hold to shoot");
-      el("caption").innerHTML = g.held
-        ? "<strong>" + (g.charge >= 1 ? "Power shot" : "Charging") + '</strong><span id="fill"><i></i></span>'
-        : g.passHeld
-          ? binding(ctrl ? "LS" : touch ? "Stick" : "WASD", "Aim pass") + '<span id="fill"><i></i></span>'
-          : threat
-            ? "<strong>" + (touch ? "Tap Shield" : (ctrl ? trigger() : "Q") + "  Shield") + "</strong>"
-            : touch
-              ? "<strong>Stick to aim pass</strong>"
-              : binding(ctrl ? "LS" : "WASD", g.shielding ? "Move" : "Swim") +
-                (g.shielding
-                  ? binding(ctrl ? trigger() : "Q", "Release to swim")
-                  : binding(ctrl ? lb : "Shift", "Sprint") + binding(ctrl ? trigger() : "Q", "Shield")) +
-                binding(ctrl ? "RS" : "IJKL", "Aim");
+      el("action").innerHTML = cmd(b, "Space", g.held ? "Release" : "Hold to shoot");
+      el("caption").innerHTML = attackCaption(g, ctrl, touch, lb, rt);
     } else if (result) {
       el("advice").textContent = resultAdvice(g.shot);
     }

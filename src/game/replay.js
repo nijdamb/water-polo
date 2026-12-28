@@ -13,7 +13,7 @@ function replayLabel(game, camera, taking, goal) {
   if (taking) return "Catch" + number;
   if (game.phase === "passing" || game.phase === "pass") return "Pass" + number;
   if (game.phase === "attack" && !game.held) return "Control" + number;
-  return "Shot" + number;
+  return (game.shot?.sweep ? "Sweep" : "Shot") + number;
 }
 
 export function recordFrame(g, saved) {

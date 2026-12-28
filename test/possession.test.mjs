@@ -66,7 +66,8 @@ for (const index of [0, 1, 2]) {
     wait("attack");
     assert.equal(g.you, to);
     assert.equal(g.focus, to.index);
-    assert(from.cut > 0);
+    assert(g.plan.runner === from || g.plan.outlet === from);
+    assert.notEqual(g.plan.runner, g.plan.outlet);
     palm(to);
   }
   begin(index);
@@ -108,6 +109,11 @@ begin(0);
 const [near, far] = g.targets;
 Object.assign(near, { x: g.you.x + 4, z: g.you.z });
 Object.assign(far, { x: g.you.x + 10, z: g.you.z + 0.4 });
+assert.equal(g.choose(1, 0), near);
+assert.equal(g.choose(1, 0, 490), far);
+Object.assign(g.you, { x: -10, z: 0 });
+Object.assign(near, { x: 6.25, z: 0 });
+Object.assign(far, { x: 9, z: 0.2 });
 assert.equal(g.choose(1, 0), near);
 assert.equal(g.choose(1, 0, 490), far);
 begin(2);

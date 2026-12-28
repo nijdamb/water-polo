@@ -8,13 +8,13 @@ export function stick(x = 0, y = 0, dead = 0.145) {
 }
 const buttons = [
   "confirm",
-  "back",
+  "shot",
   "replay",
   "restart",
   "boost",
-  "pass",
+  null, // RB / R1 is reserved for the backhand.
   "leftTrigger",
-  "shot",
+  "sweep",
   "view",
   "pause",
   "l3",
@@ -27,6 +27,7 @@ const buttons = [
 const sampleButtons = (pad, previous) => {
   const hits = new Set();
   buttons.forEach((name, i) => {
+    if (name === null) return;
     const button = pad.buttons[i];
     if (button?.pressed || button?.value > (previous.has(name) ? 0.11 : 0.29)) hits.add(name);
   });
